@@ -1,8 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { callRoboflow } from "@/lib/roboflow";
 
-const CONFIDENCE_THRESHOLD = 0.65;
-const MIN_BOX_AREA_FRACTION = 0.015; // ignore detections smaller than 1.5 % of image area
+const CONFIDENCE_THRESHOLD = 0.55;
 const MAX_BODY_BYTES = 1_500_000; // ~1.5 MB
 
 export async function POST(request: NextRequest): Promise<NextResponse> {
@@ -32,11 +31,8 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
     return NextResponse.json({ error: message }, { status: 502 });
   }
 
-  const imageArea = result.imageWidth * result.imageHeight;
-  const minBoxArea = imageArea * MIN_BOX_AREA_FRACTION;
-
   const filtered = result.detections
-    .filter((d) => d.confidence >= CONFIDENCE_THRESHOLD && d.width * d.height >= minBoxArea)
+    .filter((d) => d.confidence >= CONFIDENCE_THRESHOLD)
     .sort((a, b) => b.confidence - a.confidence);
 
   return NextResponse.json({ detections: filtered });
