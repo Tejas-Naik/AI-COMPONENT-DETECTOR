@@ -36,6 +36,8 @@ export default function CameraScanner() {
   const streamRef = useRef<MediaStream | null>(null);
   const lastSavedLabelRef = useRef<string>("");
   const pendingThumbnailRef = useRef<string>("");
+  const pendingTopLabelRef = useRef<string>("");
+  const pendingCountRef = useRef<number>(0);
 
   // Lazy initial state: sync support check runs once, never inside an effect
   const [cameraError, setCameraError] = useState<CameraError | null>(detectCameraSupport);
@@ -43,6 +45,7 @@ export default function CameraScanner() {
   const [captureSize, setCaptureSize] = useState<CaptureSize>({ width: 640, height: 480 });
   const [uploadedImageUrl, setUploadedImageUrl] = useState<string | null>(null);
   const [isDetecting, setIsDetecting] = useState(false);
+  const [stableDetections, setStableDetections] = useState<Detection[]>([]);
 
   const stopCamera = useCallback(() => {
     if (intervalRef.current) {
@@ -95,12 +98,25 @@ export default function CameraScanner() {
       });
       if (res.ok) {
         const data = (await res.json()) as { detections: Detection[] };
-        // Update capture size alongside detections so overlay stays in sync
+        const newDetections = data.detections ?? [];
+        const newTopLabel = newDetections[0]?.label ?? "";
+        // Update overlay immediately for responsive feel
         setCaptureSize({ width: w, height: h });
-        setDetections(data.detections ?? []);
+        setDetections(newDetections);
+        // Stability filter: only update ResultCard after 2 consecutive same-label frames
+        if (newTopLabel === pendingTopLabelRef.current) {
+          pendingCountRef.current += 1;
+          if (pendingCountRef.current >= 2) {
+            setStableDetections(newDetections);
+          }
+        } else {
+          pendingTopLabelRef.current = newTopLabel;
+          pendingCountRef.current = 1;
+          if (newTopLabel === "") setStableDetections([]);
+        }
 
         // Save to history when a new distinct component is detected
-        const top = data.detections?.[0];
+        const top = newDetections[0];
         if (top && top.label !== lastSavedLabelRef.current) {
           lastSavedLabelRef.current = top.label;
           addHistoryEntry({
@@ -202,8 +218,10 @@ export default function CameraScanner() {
             });
             if (res.ok) {
               const data = (await res.json()) as { detections: Detection[] };
-              setDetections(data.detections ?? []);
-              const top = data.detections?.[0];
+              const uploadDetections = data.detections ?? [];
+              setDetections(uploadDetections);
+              setStableDetections(uploadDetections);
+              const top = uploadDetections[0];
               if (top) {
                 addHistoryEntry({
                   id: `${Date.now()}`,
@@ -229,17 +247,24 @@ export default function CameraScanner() {
 
   const switchToCamera = useCallback(() => {
     lastSavedLabelRef.current = "";
+    pendingTopLabelRef.current = "";
+    pendingCountRef.current = 0;
     setUploadedImageUrl(null);
     setDetections([]);
+    setStableDetections([]);
     setCameraError(null);
   }, []);
 
   const retryCamera = useCallback(() => {
+    pendingTopLabelRef.current = "";
+    pendingCountRef.current = 0;
     setDetections([]);
+    setStableDetections([]);
     setCameraError(null);
   }, []);
 
   const topDetection = detections[0] ?? null;
+  const stableTopDetection = stableDetections[0] ?? null;
 
   // ── Upload preview mode ──────────────────────────────────────────────────
   if (uploadedImageUrl) {
@@ -329,8 +354,8 @@ export default function CameraScanner() {
         </div>
       </div>
       <div className="p-4 flex flex-col gap-3 border-t border-zinc-800">
-        {topDetection ? (
-          <ResultCard detection={topDetection} />
+        {stableTopDetection ? (
+          <ResultCard detection={stableTopDetection} />
         ) : (
           <p className="text-center text-zinc-400 text-sm py-2">
             Point the camera at an electronic component…

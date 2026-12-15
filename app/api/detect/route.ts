@@ -1,7 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
-import { callRoboflow, type Detection } from "@/lib/roboflow";
+import { callRoboflow } from "@/lib/roboflow";
 
-const CONFIDENCE_THRESHOLD = 0.5;
+const CONFIDENCE_THRESHOLD = 0.65;
+const MIN_BOX_AREA_FRACTION = 0.015; // ignore detections smaller than 1.5 % of image area
 const MAX_BODY_BYTES = 1_500_000; // ~1.5 MB
 
 export async function POST(request: NextRequest): Promise<NextResponse> {
@@ -23,16 +24,19 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
   // Strip data URL prefix if present — Roboflow expects raw base64
   const imageBase64 = body.replace(/^data:image\/\w+;base64,/, "");
 
-  let detections: Detection[];
+  let result: Awaited<ReturnType<typeof callRoboflow>>;
   try {
-    detections = await callRoboflow(imageBase64);
+    result = await callRoboflow(imageBase64);
   } catch (err) {
     const message = err instanceof Error ? err.message : "Detection failed";
     return NextResponse.json({ error: message }, { status: 502 });
   }
 
-  const filtered = detections
-    .filter((d) => d.confidence >= CONFIDENCE_THRESHOLD)
+  const imageArea = result.imageWidth * result.imageHeight;
+  const minBoxArea = imageArea * MIN_BOX_AREA_FRACTION;
+
+  const filtered = result.detections
+    .filter((d) => d.confidence >= CONFIDENCE_THRESHOLD && d.width * d.height >= minBoxArea)
     .sort((a, b) => b.confidence - a.confidence);
 
   return NextResponse.json({ detections: filtered });
