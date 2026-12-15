@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 56" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+  <line x1="0" y1="28" x2="50" y2="28"/>
+  <!-- Positive plate (straight) -->
+  <line x1="50" y1="8" x2="50" y2="48" stroke-width="3"/>
+  <!-- Negative plate (curved) -->
+  <path d="M70,8 Q82,28 70,48" stroke-width="3"/>
+  <line x1="70" y1="28" x2="120" y2="28"/>
+  <!-- Plus marker on positive side -->
+  <line x1="34" y1="17" x2="44" y2="17" stroke-width="1.5"/>
+  <line x1="39" y1="12" x2="39" y2="22" stroke-width="1.5"/>
+</svg>

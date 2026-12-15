@@ -1,0 +1,121 @@
+[
+  {
+    "id": "resistor",
+    "name": "Resistor",
+    "aliases": ["resistor", "Resistor", "RESISTOR", "Ressistor", "resistance"],
+    "category": "Passive",
+    "function": "Opposes the flow of electric current, converting electrical energy to heat. Obeys Ohm's Law: V = IR.",
+    "symbol": "/symbols/resistor.svg",
+    "unit": "Ohm (Ω)",
+    "commonUses": [
+      "Limiting current to protect LEDs and other components",
+      "Voltage dividers",
+      "Pull-up and pull-down resistors for digital logic",
+      "Biasing transistors"
+    ],
+    "identify": "Through-hole: cylindrical body with coloured bands. SMD: rectangular chip with no bands.",
+    "notes": "Value is encoded in colour bands (through-hole) or a 3–4 digit code (SMD). A multimeter in resistance mode gives the actual value."
+  },
+  {
+    "id": "led",
+    "name": "LED",
+    "aliases": ["LED", "led", "Led", "light emitting diode", "Light Emitting Diode", "Light-Emitting Diode"],
+    "category": "Optoelectronic",
+    "function": "A diode that emits light when forward-biased. Current flows from anode (+) to cathode (−), producing photons via electroluminescence.",
+    "symbol": "/symbols/led.svg",
+    "unit": "V (forward voltage: 1.8–3.3 V typical; current: 10–20 mA)",
+    "commonUses": [
+      "Indicator lights and status displays",
+      "Backlighting for screens",
+      "General lighting circuits",
+      "Optocouplers"
+    ],
+    "identify": "Clear or coloured dome. Longer lead is the anode (+). Flat edge on the base marks the cathode (−).",
+    "notes": "Always use a current-limiting resistor in series. Connecting it backwards blocks current and produces no light — it won't be damaged by brief reverse bias at low voltage."
+  },
+  {
+    "id": "diode",
+    "name": "Diode",
+    "aliases": ["Diode", "diode", "DIODE", "rectifier", "rectifier diode", "signal diode", "1N4007"],
+    "category": "Semiconductor",
+    "function": "Allows current to flow in one direction only (anode to cathode). Acts as a one-way valve for electric current.",
+    "symbol": "/symbols/diode.svg",
+    "unit": "V (forward voltage drop: ~0.7 V for silicon, ~0.3 V for Schottky)",
+    "commonUses": [
+      "Rectification — converting AC to pulsating DC",
+      "Reverse-polarity protection",
+      "Freewheeling diode across inductive loads (relays, motors)",
+      "Voltage clamping and logic level shifting"
+    ],
+    "identify": "Cylindrical body with a silver or grey band at one end marking the cathode (−). The unmarked end is the anode (+).",
+    "notes": "Silicon diodes have a ~0.7 V drop when conducting. The camera identifies the component type but cannot determine the part number or voltage/current rating."
+  },
+  {
+    "id": "transistor",
+    "name": "Transistor",
+    "aliases": ["Transistor", "transistor", "TRANSISTOR", "BJT", "NPN", "PNP", "bjt", "npn", "pnp"],
+    "category": "Semiconductor",
+    "function": "A three-terminal device (Base, Collector, Emitter) used to amplify signals or switch loads. A small base current controls a much larger collector current.",
+    "symbol": "/symbols/transistor.svg",
+    "unit": "Current gain hFE (dimensionless; typically 100–300 for small-signal BJTs)",
+    "commonUses": [
+      "Switching loads (LEDs, relays, motors) from a microcontroller",
+      "Audio pre-amplification stages",
+      "Oscillator and timer circuits",
+      "Building blocks of logic gates inside ICs"
+    ],
+    "identify": "TO-92 package: D-shaped flat face with three leads — Base (B), Collector (C), Emitter (E). Lead order varies by part number; always check the datasheet.",
+    "notes": "NPN turns on when base voltage is ~0.7 V above emitter. The camera identifies the package shape but not the specific part number, gain, or pinout."
+  },
+  {
+    "id": "ceramic-capacitor",
+    "name": "Ceramic Capacitor",
+    "aliases": [
+      "ceramic capacitors",
+      "ceramic capacitors ",
+      "ceramic capacitor",
+      "Ceramic Capacitor",
+      "Ceramic Capacitors",
+      "capacitor1",
+      "ceramic cap",
+      "MLCC"
+    ],
+    "category": "Passive",
+    "function": "Stores and releases electrical energy using a ceramic dielectric. Non-polarized — works in either orientation.",
+    "symbol": "/symbols/capacitor.svg",
+    "unit": "Farad (F) — ceramic caps are typically in the pF to 100 nF range",
+    "commonUses": [
+      "Decoupling / bypass capacitor to filter power supply noise",
+      "RC timing circuits and filters",
+      "Coupling AC signals while blocking DC",
+      "High-frequency noise suppression"
+    ],
+    "identify": "Small disc or rectangular chip, usually yellow, brown, or beige. No polarity marking — either lead can be positive.",
+    "notes": "Common value: 100 nF (marked 104). The marking is a 3-digit code: first two digits + exponent in pF (e.g. 104 = 10 × 10⁴ pF = 100 nF)."
+  },
+  {
+    "id": "electrolytic-capacitor",
+    "name": "Electrolytic Capacitor",
+    "aliases": [
+      "electrolytic capacitor",
+      "Electrolytic Capacitor",
+      "electrolytic",
+      "Electrolytic",
+      "electrolytic cap",
+      "capacitor2",
+      "elco"
+    ],
+    "category": "Passive",
+    "function": "Stores large amounts of electrical energy using an electrolyte as the dielectric. Polarized — must be connected with correct polarity.",
+    "symbol": "/symbols/electrolytic-capacitor.svg",
+    "unit": "Farad (F) — electrolytic caps are typically in the µF to mF range",
+    "commonUses": [
+      "Bulk power supply filtering and smoothing",
+      "Energy storage in switching power supplies",
+      "Audio coupling between amplifier stages",
+      "Timer circuits requiring large capacitance values"
+    ],
+    "identify": "Cylindrical aluminium can. The stripe on the body marks the negative (−) lead; the shorter lead is also negative. Rated voltage is printed on the body.",
+    "notes": "Reverse polarity will damage or rupture the capacitor — always observe the + and − markings. Never exceed the rated voltage. The camera cannot read capacitance or voltage rating."
+  }
+]

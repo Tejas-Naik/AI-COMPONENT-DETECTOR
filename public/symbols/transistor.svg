@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 110 80" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+  <!-- Base lead -->
+  <line x1="0" y1="40" x2="38" y2="40"/>
+  <!-- Base bar -->
+  <line x1="38" y1="22" x2="38" y2="58" stroke-width="3"/>
+  <!-- Collector line + lead -->
+  <line x1="38" y1="27" x2="72" y2="12"/>
+  <line x1="72" y1="12" x2="72" y2="0"/>
+  <!-- Emitter line + lead -->
+  <line x1="38" y1="53" x2="72" y2="68"/>
+  <line x1="72" y1="68" x2="72" y2="80"/>
+  <!-- NPN emitter arrow (pointing away from base) -->
+  <polygon points="62,63 54,55 70,57" fill="currentColor" stroke="none"/>
+  <!-- Labels -->
+  <text x="2" y="37" font-size="9" font-family="sans-serif" fill="currentColor" stroke="none">B</text>
+  <text x="75" y="10" font-size="9" font-family="sans-serif" fill="currentColor" stroke="none">C</text>
+  <text x="75" y="78" font-size="9" font-family="sans-serif" fill="currentColor" stroke="none">E</text>
+</svg>
