@@ -1,31 +1,33 @@
 "use client";
 
 import { useState, useEffect, useCallback } from "react";
-import Image from "next/image";
 import Link from "next/link";
-import { getHistory, clearHistory, type HistoryEntry } from "@/lib/history";
-import { getComponentByLabel } from "@/lib/componentInfo";
+import { getAllScans, clearAllScans } from "@/lib/scan-storage";
+import type { ScanRecord } from "@/lib/scan-storage";
 
 export default function HistoryPage() {
-  const [entries, setEntries] = useState<HistoryEntry[] | null>(null);
+  const [records, setRecords] = useState<ScanRecord[] | null>(null);
 
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect
-    setEntries(getHistory());
+    setRecords(getAllScans());
   }, []);
 
   const handleClear = useCallback(() => {
-    clearHistory();
-    setEntries([]);
+    clearAllScans();
+    setRecords([]);
   }, []);
 
   // Loading skeleton while localStorage is read on the client
-  if (entries === null) {
+  if (records === null) {
     return (
       <div className="px-4 py-6 max-w-lg mx-auto w-full">
         <div className="mb-6 h-8 w-40 rounded-lg bg-zinc-800 animate-pulse" />
         {[1, 2, 3].map((i) => (
-          <div key={i} className="flex items-center gap-3 py-3 border-b border-zinc-800">
+          <div
+            key={i}
+            className="flex items-center gap-3 py-3 border-b border-zinc-800"
+          >
             <div className="w-16 h-12 rounded-lg bg-zinc-800 animate-pulse shrink-0" />
             <div className="flex-1 space-y-2">
               <div className="h-3.5 w-24 rounded bg-zinc-800 animate-pulse" />
@@ -37,7 +39,7 @@ export default function HistoryPage() {
     );
   }
 
-  if (entries.length === 0) {
+  if (records.length === 0) {
     return (
       <div className="flex-1 flex flex-col items-center justify-center gap-4 px-6 text-center">
         <div className="w-14 h-14 rounded-full bg-zinc-800 flex items-center justify-center">
@@ -51,7 +53,7 @@ export default function HistoryPage() {
         </div>
         <Link
           href="/scan"
-          className="mt-2 px-5 py-2.5 bg-blue-600 hover:bg-blue-500 text-white text-sm font-medium rounded-xl transition-colors"
+          className="mt-2 px-5 py-2.5 bg-indigo-600 hover:bg-indigo-500 text-white text-sm font-medium rounded-xl transition-colors"
         >
           Start scanning
         </Link>
@@ -64,7 +66,9 @@ export default function HistoryPage() {
       <div className="flex items-center justify-between mb-5">
         <div>
           <h1 className="text-2xl font-bold">Scan History</h1>
-          <p className="text-sm text-zinc-400 mt-0.5">{entries.length} scan{entries.length !== 1 ? "s" : ""}</p>
+          <p className="text-sm text-zinc-400 mt-0.5">
+            {records.length} scan{records.length !== 1 ? "s" : ""}
+          </p>
         </div>
         <button
           onClick={handleClear}
@@ -75,50 +79,62 @@ export default function HistoryPage() {
       </div>
 
       <ul className="divide-y divide-zinc-800">
-        {entries.map((entry) => (
-          <HistoryItem key={entry.id} entry={entry} />
+        {records.map((record) => (
+          <HistoryItem key={record.id} record={record} />
         ))}
       </ul>
     </div>
   );
 }
 
-function HistoryItem({ entry }: { entry: HistoryEntry }) {
-  const info = getComponentByLabel(entry.label);
-  const displayName = info?.name ?? entry.label;
-  const confidence = (entry.confidence * 100).toFixed(0);
+function HistoryItem({ record }: { record: ScanRecord }) {
+  const displayName = record.component?.name ?? "Unknown Component";
+  const confidence = record.component
+    ? `${(record.component.confidence * 100).toFixed(0)}%`
+    : null;
+  const category = record.component?.category ?? null;
 
   return (
-    <li className="flex items-center gap-3 py-3">
-      {entry.thumbnail ? (
-        <div className="w-16 h-12 rounded-lg overflow-hidden bg-zinc-800 shrink-0">
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img
-            src={entry.thumbnail}
-            alt={displayName}
-            className="w-full h-full object-cover"
-          />
-        </div>
-      ) : (
-        <div className="w-16 h-12 rounded-lg bg-zinc-800 shrink-0 flex items-center justify-center">
-          {info?.symbol && (
-            <Image
-              src={info.symbol}
-              alt=""
-              width={40}
-              height={24}
-              className="w-10 h-6 object-contain invert opacity-50"
+    <li>
+      <Link
+        href={`/result?id=${record.id}`}
+        className="flex items-center gap-3 py-3 hover:bg-white/5 rounded-xl px-2 -mx-2 transition-colors"
+      >
+        {record.thumbnail ? (
+          <div className="w-16 h-12 rounded-lg overflow-hidden bg-zinc-800 shrink-0">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src={record.thumbnail}
+              alt={displayName}
+              className="w-full h-full object-cover"
             />
-          )}
+          </div>
+        ) : (
+          <div className="w-16 h-12 rounded-lg bg-zinc-800 shrink-0 flex items-center justify-center">
+            <ComponentPlaceholderIcon />
+          </div>
+        )}
+
+        <div className="flex-1 min-w-0">
+          <p className="text-sm font-medium truncate">{displayName}</p>
+          <p className="text-xs text-zinc-500 mt-0.5 flex items-center gap-2">
+            <span>{formatRelativeTime(record.timestamp)}</span>
+            {category && (
+              <>
+                <span>·</span>
+                <span>{category}</span>
+              </>
+            )}
+          </p>
         </div>
-      )}
 
-      <div className="flex-1 min-w-0">
-        <p className="text-sm font-medium truncate">{displayName}</p>
-        <p className="text-xs text-zinc-500 mt-0.5">{formatRelativeTime(entry.timestamp)}</p>
-      </div>
-
-      <span className="text-xs font-mono text-zinc-400 shrink-0">{confidence}%</span>
+        {confidence && (
+          <span className="text-xs font-mono text-zinc-400 shrink-0">
+            {confidence}
+          </span>
+        )}
+        <ChevronRightIcon />
+      </Link>
     </li>
   );
 }
@@ -155,6 +171,45 @@ function ClockIcon() {
     >
       <circle cx="12" cy="12" r="10" />
       <polyline points="12 6 12 12 16 14" />
+    </svg>
+  );
+}
+
+function ChevronRightIcon() {
+  return (
+    <svg
+      xmlns="http://www.w3.org/2000/svg"
+      width="14"
+      height="14"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      className="text-zinc-600 shrink-0"
+    >
+      <polyline points="9 18 15 12 9 6" />
+    </svg>
+  );
+}
+
+function ComponentPlaceholderIcon() {
+  return (
+    <svg
+      xmlns="http://www.w3.org/2000/svg"
+      width="20"
+      height="20"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.5"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      className="text-zinc-600"
+    >
+      <rect x="3" y="3" width="18" height="18" rx="2" />
+      <path d="M9 9h6M9 12h6M9 15h4" />
     </svg>
   );
 }
