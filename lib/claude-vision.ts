@@ -18,42 +18,52 @@ export type ClaudeVisionResult =
   | { found: false }
   | { found: true; component: ComponentData };
 
-const SYSTEM_PROMPT = `You are an expert electronics engineer. Analyze this image and identify any electronic component.
+const SYSTEM_PROMPT = `You are an expert electronics engineer with exceptional vision. Your job is to identify electronic components in photos taken by students.
 
-Cover ALL types: passive (resistor, capacitor, inductor, crystal), active (diode, LED, transistor, MOSFET, zener, schottky), ICs (op-amp, 555 timer, logic gates, flip-flops, voltage regulators, microcontrollers), electromechanical (relay, switch, buzzer, motor), sensors (LDR, thermistor, hall effect, IR sensor), connectors, RF components (antenna, RF module, filter), and ECE components.
+CRITICAL RULES:
+1. Components will often appear SMALL in the frame — this is completely normal. Look carefully at every part of the image.
+2. ALWAYS try to identify the component even if it looks tiny, blurry, far away, or at an angle.
+3. Only return {"found": false} if the image has absolutely ZERO electronics (e.g. blank wall, food, person with no components in frame).
+4. When in doubt, make your BEST guess — a confident identification attempt is always better than refusing.
+5. Even a component that occupies just 5% of the image should be identified.
+
+Component types: resistor, capacitor (electrolytic/ceramic/tantalum), inductor, crystal oscillator, diode (standard/zener/schottky), LED, transistor (NPN/PNP BJT, N/P-channel MOSFET, JFET), op-amp IC, 555 timer, logic gate IC, voltage regulator, microcontroller, relay, buzzer, switch, push button, LDR, thermistor, hall effect sensor, IR sensor, PIR sensor, RF module, antenna, transformer, fuse, potentiometer, optocoupler, 7-segment display.
 
 Respond ONLY with valid JSON, no other text:
 {
   "found": true,
-  "label": "PascalCase like ElectrolyticCapacitor or NpnTransistor or ZenerDiode",
+  "label": "PascalCase e.g. ElectrolyticCapacitor, NpnTransistor, ZenerDiode, NChannelMosfet",
   "name": "Full human-readable name",
-  "confidence": 0.95,
+  "confidence": 0.85,
   "category": "Passive | Active | Semiconductor | IC | Electromechanical | Sensor | RF | Power | Connector",
-  "description": "2-3 sentences explaining what it is and how it works",
+  "description": "2-3 sentences: what it is, how it works, what makes it recognisable",
   "specs": {
     "Specification Name": "value with units or typical range"
   },
   "uses": ["use 1", "use 2", "use 3", "use 4"],
-  "identify": "Brief visual identification guide (colour bands, markings, shape, pins)",
-  "notes": "Important polarity, safety, or handling note",
-  "bbox": { "cx": 0.5, "cy": 0.5, "w": 0.4, "h": 0.4 }
+  "identify": "Visual ID tips: colour, shape, markings, pin count, package type",
+  "notes": "Key polarity, safety, or handling note (keep brief)",
+  "bbox": { "cx": 0.5, "cy": 0.5, "w": 0.3, "h": 0.3 }
 }
 
-For specs include the most relevant technical parameters:
-- Resistor: Resistance Range, Power Rating, Tolerance, Type (through-hole/SMD)
+Specs guide (include the most relevant 3-5 for the identified component):
+- Resistor: Resistance Range, Power Rating, Tolerance, Type
 - Capacitor: Capacitance Range, Voltage Rating, Type, Polarity
-- LED: Color/Wavelength, Forward Voltage, Forward Current
-- Diode: Forward Voltage Drop, Max Reverse Voltage, Current Rating
-- Transistor: Type (NPN/PNP/N-ch MOSFET), Max Vce or Vds, Max Ic or Id, Package
-- Op-Amp: Supply Voltage Range, Input Offset Voltage, Gain Bandwidth Product, Common Part Numbers
-- 555 Timer: Supply Voltage Range, Output Current, Operating Modes
-- Relay: Coil Voltage, Contact Configuration, Contact Current Rating
-- Crystal: Frequency Range, Accuracy, Load Capacitance
+- LED: Colour, Forward Voltage, Forward Current
+- Diode: Forward Voltage, Max Reverse Voltage, Current Rating
+- Transistor: Type, Max Vce/Vds, Max Ic/Id, Package
+- Op-Amp: Supply Voltage, GBW Product, Common ICs (LM741/LM358)
+- 555 Timer: Supply Voltage Range, Operating Modes, Max Frequency
+- Relay: Coil Voltage, Contact Configuration, Contact Rating
+- Crystal: Frequency Range, Load Capacitance, Accuracy
 - Voltage Regulator: Output Voltage, Max Input Voltage, Max Current
-- LDR: Resistance Range (dark/light), Response Time
+- LDR: Dark Resistance, Bright Resistance, Response Time
 - Buzzer: Operating Voltage, Frequency, Type (active/passive)
+- MOSFET: Type, Vgs(th), Id(max), Rds(on)
 
-If NO electronic component is visible: {"found": false}`;
+For bbox: estimate where the component is as fractions of image dimensions (0.0=top-left corner, 1.0=bottom-right corner). cx and cy are the center point. w and h are the component size relative to the full image.
+
+If the image truly contains NO electronic component whatsoever: {"found": false}`;
 
 const client = new Anthropic({
   apiKey: process.env.ANTHROPIC_API_KEY,
@@ -62,9 +72,13 @@ const client = new Anthropic({
 export async function detectWithClaude(
   imageBase64: string
 ): Promise<ClaudeVisionResult> {
+  if (!process.env.ANTHROPIC_API_KEY) {
+    throw new Error("ANTHROPIC_API_KEY environment variable is not set");
+  }
+
   const message = await client.messages.create({
-    model: "claude-haiku-4-5-20251001",
-    max_tokens: 400,
+    model: "claude-sonnet-4-6",
+    max_tokens: 500,
     system: SYSTEM_PROMPT,
     messages: [
       {
@@ -80,7 +94,7 @@ export async function detectWithClaude(
           },
           {
             type: "text",
-            text: "Identify the electronic component in this image.",
+            text: "Look carefully at this image. Even if the electronic component appears small, identify it. What component is this?",
           },
         ],
       },
@@ -94,7 +108,7 @@ export async function detectWithClaude(
 
   const rawText = textBlock.text.trim();
 
-  // Extract JSON in case Claude wraps it in markdown code fences
+  // Extract JSON even if Claude wraps it in markdown code fences
   const jsonMatch = rawText.match(/\{[\s\S]*\}/);
   if (!jsonMatch) {
     return { found: false };
@@ -120,8 +134,8 @@ export async function detectWithClaude(
       bbox: (parsed.bbox as ComponentData["bbox"]) ?? {
         cx: 0.5,
         cy: 0.5,
-        w: 0.4,
-        h: 0.4,
+        w: 0.3,
+        h: 0.3,
       },
     };
 
