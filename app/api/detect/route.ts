@@ -1,8 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
 import { callRoboflow } from "@/lib/roboflow";
 
-const CONFIDENCE_THRESHOLD = 0.55;
-const MAX_BODY_BYTES = 1_500_000; // ~1.5 MB
+const CONFIDENCE_THRESHOLD = 0.40;
+const MAX_BODY_BYTES = 2_500_000; // ~2.5 MB
 
 export async function POST(request: NextRequest): Promise<NextResponse> {
   const contentType = request.headers.get("content-type") ?? "";

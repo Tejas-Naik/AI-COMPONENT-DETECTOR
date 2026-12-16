@@ -7,7 +7,7 @@ import { addHistoryEntry } from "@/lib/history";
 import type { Detection } from "@/lib/roboflow";
 
 const FRAME_INTERVAL_MS = 1000;
-const MAX_CAPTURE_WIDTH = 640;
+const MAX_CAPTURE_WIDTH = 1280;
 const JPEG_QUALITY = 0.7;
 
 type CameraError =
@@ -38,14 +38,17 @@ export default function CameraScanner() {
   const pendingThumbnailRef = useRef<string>("");
   const pendingTopLabelRef = useRef<string>("");
   const pendingCountRef = useRef<number>(0);
+  const zoomRef = useRef<number>(1);
 
   // Lazy initial state: sync support check runs once, never inside an effect
   const [cameraError, setCameraError] = useState<CameraError | null>(detectCameraSupport);
   const [detections, setDetections] = useState<Detection[]>([]);
-  const [captureSize, setCaptureSize] = useState<CaptureSize>({ width: 640, height: 480 });
+  const [captureSize, setCaptureSize] = useState<CaptureSize>({ width: 1280, height: 720 });
   const [uploadedImageUrl, setUploadedImageUrl] = useState<string | null>(null);
   const [isDetecting, setIsDetecting] = useState(false);
   const [stableDetections, setStableDetections] = useState<Detection[]>([]);
+  const [zoom, setZoom] = useState(1);
+  const [maxZoom, setMaxZoom] = useState(1);
 
   const stopCamera = useCallback(() => {
     if (intervalRef.current) {
@@ -57,6 +60,7 @@ export default function CameraScanner() {
       streamRef.current = null;
     }
     if (videoRef.current) videoRef.current.srcObject = null;
+    zoomRef.current = 1;
   }, []);
 
   const captureAndDetect = useCallback(async () => {
@@ -137,13 +141,47 @@ export default function CameraScanner() {
 
   // startCamera only sets state asynchronously (all setState calls are after await)
   // so it is safe to call from useEffect without triggering the setState-in-effect rule
+  const applyZoom = useCallback(async (level: number) => {
+    if (!streamRef.current) return;
+    const track = streamRef.current.getVideoTracks()[0];
+    if (!track) return;
+    try {
+      await track.applyConstraints({
+        advanced: [{ zoom: level } as unknown as MediaTrackConstraintSet],
+      });
+    } catch {
+      // hardware zoom not supported on this device
+    }
+  }, []);
+
+  const cycleZoom = useCallback(async () => {
+    const next = zoom >= maxZoom ? 1 : zoom + 1;
+    zoomRef.current = next;
+    setZoom(next);
+    await applyZoom(next);
+  }, [zoom, maxZoom, applyZoom]);
+
   const startCamera = useCallback(async () => {
     try {
       const stream = await navigator.mediaDevices.getUserMedia({
-        video: { facingMode: "environment" },
+        video: {
+          facingMode: "environment",
+          width: { ideal: 1920 },
+          height: { ideal: 1080 },
+        },
       });
       streamRef.current = stream;
       if (videoRef.current) videoRef.current.srcObject = stream;
+
+      // Detect hardware zoom capability
+      const track = stream.getVideoTracks()[0];
+      const caps = track.getCapabilities() as MediaTrackCapabilities & {
+        zoom?: { max: number; min: number; step: number };
+      };
+      if (caps.zoom && caps.zoom.max > 1) {
+        setMaxZoom(Math.min(Math.floor(caps.zoom.max), 4));
+      }
+
       intervalRef.current = setInterval(captureAndDetect, FRAME_INTERVAL_MS);
     } catch (err) {
       if (err instanceof DOMException) {
@@ -249,6 +287,9 @@ export default function CameraScanner() {
     lastSavedLabelRef.current = "";
     pendingTopLabelRef.current = "";
     pendingCountRef.current = 0;
+    zoomRef.current = 1;
+    setZoom(1);
+    setMaxZoom(1);
     setUploadedImageUrl(null);
     setDetections([]);
     setStableDetections([]);
@@ -258,6 +299,9 @@ export default function CameraScanner() {
   const retryCamera = useCallback(() => {
     pendingTopLabelRef.current = "";
     pendingCountRef.current = 0;
+    zoomRef.current = 1;
+    setZoom(1);
+    setMaxZoom(1);
     setDetections([]);
     setStableDetections([]);
     setCameraError(null);
@@ -348,22 +392,49 @@ export default function CameraScanner() {
           captureHeight={captureSize.height}
           fitMode="cover"
         />
+        {/* Scan guide — corner brackets */}
+        <ScanGuide />
         <div className="absolute top-3 right-3 flex items-center gap-1.5 bg-black/50 rounded-full px-2.5 py-1 pointer-events-none">
           <span className="w-2 h-2 rounded-full bg-green-400 animate-pulse" />
           <span className="text-xs text-white">Scanning</span>
         </div>
+        {maxZoom > 1 && (
+          <button
+            onClick={cycleZoom}
+            className="absolute top-3 left-3 bg-black/50 rounded-full px-3 py-1 text-xs text-white font-semibold"
+          >
+            {zoom}×
+          </button>
+        )}
       </div>
       <div className="p-4 flex flex-col gap-3 border-t border-zinc-800">
         {stableTopDetection ? (
           <ResultCard detection={stableTopDetection} />
         ) : (
           <p className="text-center text-zinc-400 text-sm py-2">
-            Point the camera at an electronic component…
+            Hold component <span className="text-zinc-200 font-medium">10–15 cm</span> from camera and centre it in the brackets
           </p>
         )}
         <UploadButton onUpload={handleUpload} />
       </div>
       <canvas ref={captureCanvasRef} className="hidden" />
+    </div>
+  );
+}
+
+function ScanGuide() {
+  return (
+    <div className="absolute inset-0 pointer-events-none flex items-center justify-center">
+      <div className="relative w-48 h-48">
+        {/* Top-left */}
+        <span className="absolute top-0 left-0 w-6 h-6 border-t-2 border-l-2 border-blue-400 rounded-tl" />
+        {/* Top-right */}
+        <span className="absolute top-0 right-0 w-6 h-6 border-t-2 border-r-2 border-blue-400 rounded-tr" />
+        {/* Bottom-left */}
+        <span className="absolute bottom-0 left-0 w-6 h-6 border-b-2 border-l-2 border-blue-400 rounded-bl" />
+        {/* Bottom-right */}
+        <span className="absolute bottom-0 right-0 w-6 h-6 border-b-2 border-r-2 border-blue-400 rounded-br" />
+      </div>
     </div>
   );
 }
