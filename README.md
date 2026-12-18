@@ -173,7 +173,7 @@ Unlike a traditional object-detection model (YOLO), Claude is a large language m
 - A **plain white background** (e.g. white paper) produces significantly better results than a cluttered surface.
 - Very tiny SMD components on a PCB may be misidentified — the app works best on through-hole components.
 - Claude gives its best-effort answer; confidence below 60% indicates uncertainty.
-- Each scan costs ~$0.01 in API credits (Claude Sonnet). $5 covers ~500 scans.
+- Each scan costs ~$0.01 in API credits (Claude Sonnet).
 
 ---
 
